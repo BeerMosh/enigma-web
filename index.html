@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://login.microsoftonline.com https://graph.microsoft.com https://*.1drv.com https://*.livefilestore.com https://*.sharepoint.com; base-uri 'none'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#137c61">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Enigma">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="movil.css">
+  <title>Enigma</title>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img src="icons/icon-192.png" alt="" width="32" height="32"><span>Enigma</span></div>
+    <button id="syncButton" class="icon-button hidden" type="button" aria-label="Sincronizar con OneDrive">⟳</button>
+    <button id="lockButton" class="icon-button hidden" type="button" aria-label="Bloquear">🔒</button>
+  </header>
+  <div id="licenseBanner" class="banner hidden" role="status"></div>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <main>
+    <!-- Desbloqueo / primera vez -->
+    <section id="unlock" class="panel">
+      <h1 id="unlockTitle">Abrir bóveda</h1>
+      <p id="unlockHint" class="muted"></p>
+      <div id="firstRunChoice" class="stack hidden">
+        <button id="chooseDownload" class="primary" type="button">Traer mi bóveda de OneDrive</button>
+        <p class="muted small">Recomendado si ya usas Enigma en el PC: descarga tu bóveda cifrada y se abre con tu llave maestra de siempre.</p>
+        <button id="chooseCreate" class="secondary" type="button">Crear una bóveda nueva en este dispositivo</button>
+      </div>
+      <form id="unlockForm" class="stack hidden" autocomplete="off">
+        <label>Llave maestra<input id="masterPassword" type="password" autocomplete="current-password" required></label>
+        <label id="confirmRow" class="hidden">Repite la llave<input id="confirmPassword" type="password" autocomplete="new-password"></label>
+        <p id="unlockError" class="error" role="alert"></p>
+        <button id="unlockSubmit" class="primary" type="submit">Abrir</button>
+        <button id="unlockBack" class="link hidden" type="button">Volver</button>
+      </form>
+    </section>
+
+    <!-- Lista -->
+    <section id="vault" class="hidden">
+      <div class="searchbar"><input id="searchInput" type="search" placeholder="Buscar por nombre, usuario, entorno…" aria-label="Buscar"></div>
+      <p id="resultLabel" class="muted small"></p>
+      <ul id="entryList" class="entry-list"></ul>
+      <p id="emptyState" class="muted center hidden">Aún no hay elementos. Pulsa + para añadir uno o sincroniza con OneDrive.</p>
+      <button id="addButton" class="fab" type="button" aria-label="Añadir">+</button>
+    </section>
+
+    <!-- Generador -->
+    <section id="generator" class="panel hidden">
+      <h1>Generador</h1>
+      <label>Seguridad
+        <select id="entropy"><option value="80">Buena (80 bits)</option><option value="128" selected>Alta (128 bits)</option><option value="192">Muy alta (192 bits)</option></select>
+      </label>
+      <label>Caracteres
+        <select id="charset"><option value="full" selected>Letras, números y símbolos</option><option value="alnum">Letras y números</option><option value="hex">Hexadecimal</option></select>
+      </label>
+      <output id="generatedPassword" class="generated">Pulsa generar</output>
+      <div class="row"><button id="generateButton" class="primary" type="button">Generar</button><button id="copyGenerated" class="secondary" type="button">Copiar</button></div>
+    </section>
+
+    <!-- Configuración -->
+    <section id="settings" class="panel hidden">
+      <h1>Configuración</h1>
+      <h2>Licencia de Enigma</h2>
+      <dl class="facts"><dt>Estado</dt><dd id="licenseState">—</dd><dt>Titular</dt><dd id="licenseHolder">—</dd><dt>Vencimiento</dt><dd id="licenseExpiry">—</dd></dl>
+      <label class="file-button secondary">Importar licencia (.json)<input id="licenseFile" type="file" accept=".json,application/json"></label>
+      <p class="muted small">Sin licencia válida Enigma funciona en solo lectura: puedes ver, copiar y traer cambios de OneDrive, pero no añadir, editar ni borrar.</p>
+
+      <h2>OneDrive</h2>
+      <label>Archivo de la bóveda en OneDrive<input id="remotePath" type="text" autocapitalize="off" spellcheck="false"></label>
+      <p class="muted small">Ruta dentro de tu OneDrive del archivo que el PC sincroniza (por ejemplo <code>Enigma/Enigma-vault.enigma.json</code>).</p>
+      <p id="oneDriveState" class="muted"></p>
+      <div class="row"><button id="connectOneDrive" class="secondary" type="button">Conectar OneDrive</button><button id="syncNow" class="primary" type="button">Sincronizar ahora</button></div>
+      <button id="disconnectOneDrive" class="link" type="button">Cerrar sesión de OneDrive</button>
+
+      <h2>Seguridad</h2>
+      <p class="muted small">Enigma se bloquea a los <span id="autoLockLabel">2</span> minutos sin uso y en cuanto cambias de app. El portapapeles se vacía a los <span id="clipboardLabel">30</span> segundos.</p>
+      <button id="forgetDevice" class="danger" type="button">Quitar la bóveda de este dispositivo</button>
+
+      <h2>Acerca de</h2>
+      <p class="muted small">Enigma web <span id="webVersion"></span>. Manual: <code>docs/ManualAyuda.md</code>, sección «Móvil y tableta».</p>
+    </section>
+  </main>
+
+  <nav id="bottomNav" class="bottom-nav hidden">
+    <button data-view="entries" class="active" type="button">Accesos</button>
+    <button data-view="licenses" type="button">Licencias</button>
+    <button data-view="generator" type="button">Generador</button>
+    <button data-view="settings" type="button">Configuración</button>
+  </nav>
+
+  <!-- Ficha -->
+  <dialog id="entryDialog">
+    <form id="entryForm" method="dialog" class="stack" autocomplete="off">
+      <h2 id="entryTitle">Nuevo acceso</h2>
+      <input id="entryId" type="hidden">
+      <label>Tipo<select id="entryType"><option value="login">Acceso</option><option value="license">Licencia de software</option></select></label>
+      <label>Nombre<input id="entryName" required maxlength="200"></label>
+      <label>Entorno<input id="entryEnvironment" maxlength="200"></label>
+      <label>Web o dirección<input id="entryUrl" inputmode="url" autocapitalize="off" maxlength="2000"></label>
+      <label><span id="usernameLabel">Usuario</span><span class="with-action"><input id="entryUsername" autocapitalize="off" maxlength="500"><button id="copyUsername" type="button" class="mini">Copiar</button></span></label>
+      <label><span id="passwordLabel">Contraseña</span><span class="with-action"><input id="entryPassword" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="revealPassword" type="button" class="mini">Ver</button><button id="copyPassword" type="button" class="mini">Copiar</button></span></label>
+      <div id="licenseFields" class="stack hidden">
+        <label>Vence<input id="licenseExpires" type="date"></label>
+        <label>Puestos<input id="licenseSeats" inputmode="numeric" maxlength="20"></label>
+        <label>Estado<select id="licenseStatus"><option value="unspecified">Sin especificar</option><option value="owned">En propiedad</option><option value="subscription">Suscripción</option><option value="trial">Prueba</option></select></label>
+      </div>
+      <label>Notas<textarea id="entryNotes" rows="4"></textarea></label>
+      <p id="entryStatus" class="error" role="alert"></p>
+      <div class="row">
+        <button id="saveEntry" class="primary" type="submit" value="save">Guardar</button>
+        <button id="closeEntry" class="secondary" type="button">Cerrar</button>
+      </div>
+      <button id="deleteEntry" class="danger hidden" type="button">Eliminar</button>
+    </form>
+  </dialog>
+
+  <!-- Llave de una copia remota distinta -->
+  <dialog id="remoteMasterDialog">
+    <form id="remoteMasterForm" method="dialog" class="stack" autocomplete="off">
+      <h2>Llave de la copia de OneDrive</h2>
+      <p class="muted small">La copia de OneDrive se cifró con otra configuración. Escribe la llave maestra con la que se creó para combinarla.</p>
+      <input id="remoteMaster" type="password" autocomplete="off">
+      <div class="row"><button class="primary" type="submit" value="ok">Continuar</button><button class="secondary" type="submit" value="cancel">Cancelar</button></div>
+    </form>
+  </dialog>
+
+  <script type="module" src="app-movil.js"></script>
+</body>
+</html>
